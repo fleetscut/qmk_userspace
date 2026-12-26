@@ -1,58 +1,110 @@
-# QMK Userspace
+# QMK keymaps
 
-This is a template repository which allows for an external set of QMK keymaps to be defined and compiled. This is useful for users who want to maintain their own keymaps without having to fork the main QMK repository.
+My keymaps for all QMK keyboards. The firmware code lives in separate repos.
 
-## Howto configure your build targets
+## Repos
 
-1. Run the normal `qmk setup` procedure if you haven't already done so -- see [QMK Docs](https://docs.qmk.fm/#/newbs) for details.
-1. Fork this repository
-1. Clone your fork to your local machine
-1. Add a new keymap for your board using `qmk new-keymap`
-    * This will create a new keymap in the `keyboards` directory, in the same location that would normally be used in the main QMK repository. For example, if you wanted to add a keymap for the Planck, it will be created in `keyboards/planck/keymaps/<your keymap name>`
-    * You can also create a new keymap using `qmk new-keymap -kb <your_keyboard> -km <your_keymap>`
-    * Alternatively, add your keymap manually by placing it in the location specified above.
-    * `layouts/<layout name>/<your keymap name>/keymap.*` is also supported if you prefer the layout system
-1. Add your keymap(s) to the build by running `qmk userspace-add -kb <your_keyboard> -km <your_keymap>`
-    * This will automatically update your `qmk.json` file
-    * Corresponding `qmk userspace-remove -kb <your_keyboard> -km <your_keymap>` will delete it
-    * Listing the build targets can be done with with `qmk userspace-list`
-1. Commit your changes
+| Folder | What it is |
+|---|---|
+| `qmk_userspace` | This repo: keymaps, `flash.sh`, and Bastard Keyboards' modules (submodule) |
+| `bastardkb-qmk` | Bastard Keyboards' QMK. Used for the Charybdis |
+| `qmk_firmware` | Standard QMK. Used for everything else |
 
-## Howto build with GitHub
+`qmk` always takes keymaps from this repo. The firmware depends on where you run it:
 
-1. In the GitHub Actions tab, enable workflows
-1. Push your changes above to your forked GitHub repository
-1. Look at the GitHub Actions for a new actions run
-1. Wait for the actions run to complete
-1. Inspect the Releases tab on your repository for the latest firmware build
+- inside `qmk_firmware`: standard QMK
+- anywhere else: Bastard Keyboards' QMK
 
-## Howto build locally
+## Flash the Charybdis
 
-1. Run the normal `qmk setup` procedure if you haven't already done so -- see [QMK Docs](https://docs.qmk.fm/#/newbs) for details.
-1. Fork this repository
-1. Clone your fork to your local machine
-1. `cd` into this repository's clone directory
-1. Set global userspace path: `qmk config user.overlay_dir="$(realpath .)"` -- you MUST be located in the cloned userspace location for this to work correctly
-    * This will be automatically detected if you've `cd`ed into your userspace repository, but the above makes your userspace available regardless of your shell location.
-1. Compile normally: `qmk compile -kb your_keyboard -km your_keymap` or `make your_keyboard:your_keymap`
+The board is a **4x6 splinktegrated rev1**. With rev3 firmware, only the half plugged into USB works.
 
-Alternatively, if you configured your build targets above, you can use `qmk userspace-compile` to build all of your userspace targets at once.
-
-## Extra info
-
-If you wish to point GitHub actions to a different repository, a different branch, or even a different keymap name, you can modify `.github/workflows/build_binaries.yml` to suit your needs.
-
-To override the `build` job, you can change the following parameters to use a different QMK repository or branch:
-```
-    with:
-      qmk_repo: qmk/qmk_firmware
-      qmk_ref: master
+```sh
+cd ~/repos/qmk_userspace
+./flash.sh          # right half only
+./flash.sh both     # right, then left
+./flash.sh left     # left half only
+./flash.sh build    # build only
 ```
 
-If you wish to manually manage `qmk_firmware` using git within the userspace repository, you can add `qmk_firmware` as a submodule in the userspace directory instead. GitHub Actions will automatically use the submodule at the pinned revision if it exists, otherwise it will use the default latest revision of `qmk_firmware` from the main repository.
+The script says when to plug in each half, then waits for the `RPI-RP2` drive, mounts it and flashes.
 
-This can also be used to control which fork is used, though only upstream `qmk_firmware` will have support for external userspace until other manufacturers update their forks.
+- Keymap changes usually only need the right half.
+- Flash **both** after changing `config.h` or `rules.mk`, or updating QMK or the modules.
+- Never connect or disconnect the cable between the halves while USB is plugged in.
+- In normal use, plug USB into the **right** half.
 
-1. (First time only) `git submodule add https://github.com/qmk/qmk_firmware.git`
-1. (To update) `git submodule update --init --recursive`
-1. Commit your changes to your userspace repository
+### Flashing mode
+
+Plug USB into the half you want to flash, then either:
+
+- double-tap its reset button, or
+- unplug USB, hold the outer top corner key (left of `1` or right of `0`), and plug it back in. This also clears saved settings.
+
+## Flash any other keyboard
+
+```sh
+cd ~/repos/qmk_firmware
+qmk new-keymap -kb planck/rev7 -km fleetscut   # first time only
+qmk flash -kb planck/rev7 -km fleetscut
+```
+
+## Charybdis keymap notes
+
+The keymap is in `keyboards/bastardkb/charybdis/4x6/keymaps/fleetscut`.
+
+- `keymap.json` turns on two modules. `bk_pointing_device` provides sniping, drag-scroll and DPI keys. It needs `argos`, which needs VIA, so keep `VIA_ENABLE = yes`.
+- The tapping term is 150 ms, set in `config.h`.
+- Argos turns on Flow Tap, which makes home-row mods act as plain letters during fast typing. `is_flow_tap_key()` at the end of `keymap.c` turns it off.
+- `AUTO_MOUSE_DEFAULT_LAYER` in `config.h` must match the number of the `MOUSE` layer (5).
+
+## Update
+
+Standard QMK:
+
+```sh
+cd ~/repos/qmk_firmware
+git pull
+git submodule update --init --recursive
+```
+
+Bastard Keyboards' QMK and modules (update them together, then run `./flash.sh both`):
+
+```sh
+cd ~/repos/bastardkb-qmk
+git pull
+git submodule update --init --recursive
+
+cd ~/repos/qmk_userspace
+git submodule update --remote modules/bastardkb
+```
+
+If the new version works, commit the `modules/bastardkb` change here.
+
+## Set up a new computer
+
+Install the `qmk` command first, then:
+
+```sh
+cd ~/repos
+git clone --recurse-submodules git@github.com:fleetscut/qmk_userspace.git
+git clone --recurse-submodules https://github.com/bastardkb/bastardkb-qmk.git
+git clone --recurse-submodules https://github.com/qmk/qmk_firmware.git
+
+qmk config user.overlay_dir="$HOME/repos/qmk_userspace"
+qmk config user.qmk_home="$HOME/repos/bastardkb-qmk"
+```
+
+## Troubleshooting
+
+- **Only one half works:** check that both halves have rev1 firmware, USB is in the right half, and the cable between them is fully seated.
+- **Odd behaviour after flashing:** clear the saved settings. Turn on the `MOUSE` layer (outer key on the Q row) and press `1` (`EE_CLR`). This also resets DPI and RGB.
+- **Stuck on "Waiting for the RPI-RP2 drive":** the half isn't in flashing mode. Double-tap reset again.
+- **`modules/bastardkb` is empty:** run `git submodule update --init`.
+- **Undeclared keycode errors after an update:** a keycode was probably renamed. Compare with the `vendor` keymap in [Bastard Keyboards' userspace](https://github.com/Bastardkb/qmk_userspace).
+
+## GitHub build
+
+GitHub builds the keyboards listed in `qmk.json` on every push, all with Bastard Keyboards' QMK. The old Corne, Dactyl Manuform and Skeletyl keymaps don't currently compile. The first two are in `qmk.json`, so the build may show as failed.
+
+General help: [QMK userspace template](https://github.com/qmk/qmk_userspace) and [QMK docs](https://docs.qmk.fm/).
