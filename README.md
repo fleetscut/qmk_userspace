@@ -56,6 +56,7 @@ The keymap is in `keyboards/bastardkb/charybdis/4x6/keymaps/fleetscut`.
 - `keymap.json` turns on two modules. `bk_pointing_device` provides sniping, drag-scroll and DPI keys. It needs `argos`, which needs VIA, so keep `VIA_ENABLE = yes`.
 - The tapping term is 150 ms, set in `config.h`.
 - Argos turns on Flow Tap, which makes home-row mods act as plain letters during fast typing. `is_flow_tap_key()` at the end of `keymap.c` turns it off.
+- `DPI_RST` (`F` or `U` on the `MOUSE` layer) resets the speeds to 700 normal, 200 sniping and 500 drag-scroll.
 - `AUTO_MOUSE_DEFAULT_LAYER` in `config.h` must match the number of the `MOUSE` layer (5).
 
 ## Update
@@ -98,7 +99,8 @@ qmk config user.qmk_home="$HOME/repos/bastardkb-qmk"
 ## Troubleshooting
 
 - **Only one half works:** check that both halves have rev1 firmware, USB is in the right half, and the cable between them is fully seated.
-- **Odd behaviour after flashing:** clear the saved settings. Turn on the `MOUSE` layer (outer key on the Q row) and press `1` (`EE_CLR`). This also resets DPI and RGB.
+- **A key change doesn't show up after flashing:** VIA only reloads the layout when the firmware's build date changes, so a second flash on the same day keeps the old layout. Clear the saved settings (next point).
+- **Odd behaviour after flashing:** clear the saved settings. Hold the `Del` thumb key (`FN` layer) and press the `Tab` thumb key (`EE_CLR`). This also resets the DPI.
 - **Stuck on "Waiting for the RPI-RP2 drive":** the half isn't in flashing mode. Double-tap reset again.
 - **`modules/bastardkb` is empty:** run `git submodule update --init`.
 - **Undeclared keycode errors after an update:** a keycode was probably renamed. Compare with the `vendor` keymap in [Bastard Keyboards' userspace](https://github.com/Bastardkb/qmk_userspace).

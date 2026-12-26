@@ -36,6 +36,10 @@ enum charybdis_keymap_layers {
     MOUSE,
 };
 
+enum custom_keycodes {
+    DPI_RST = SAFE_RANGE, // reset pointer, sniping and drag-scroll speeds
+};
+
 /** \brief Automatically enable sniping-mode on the pointer layer. */
 //#define CHARYBDIS_AUTO_SNIPING_ON_LAYER LAYER_POINTER
 //#define CHARYBDIS_AUTO_SNIPING_ON_LAYER MOUSE
@@ -109,7 +113,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   // ├──────────────────────────────────────────────────────┤ ├──────────────────────────────────────────────────────┤
       XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_PAUSE,    XXXXXXX,   XXXXXXX,   XXXXXXX,   XXXXXXX, XXXXXXX, XXXXXXX,
   // ╰──────────────────────────────────────────────────────┤ ├──────────────────────────────────────────────────────╯
-                                  QK_BOOT, QK_REBOOT, XXXXXXX,    XXXXXXX, _______,
+                                  QK_BOOT, QK_REBOOT, EE_CLR,    XXXXXXX, _______,
                                            XXXXXXX, XXXXXXX,      XXXXXXX
   //                            ╰───────────────────────────╯ ╰──────────────────╯
   ),
@@ -163,7 +167,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   // ╭──────────────────────────────────────────────────────╮ ╭──────────────────────────────────────────────────────╮
        _______,  EE_CLR, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,    XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, QK_BOOT,  EE_CLR,
   // ├──────────────────────────────────────────────────────┤ ├──────────────────────────────────────────────────────┤
-       _______, XXXXXXX, DRGSCRL, SNIPING, DPI_RMOD, DPI_MOD,    S_D_MOD, DPI_MOD, XXXXXXX, XXXXXXX, XXXXXXX, _______,
+       _______, XXXXXXX, XXXXXXX, DPI_RST, DPI_RMOD, DPI_MOD,    S_D_MOD, DPI_MOD, DPI_RST, XXXXXXX, XXXXXXX, _______,
   // ├──────────────────────────────────────────────────────┤ ├──────────────────────────────────────────────────────┤
        XXXXXXX, KC_LGUI, KC_LALT, KC_LCTL, S_D_RMOD, S_D_MOD,    XXXXXXX, KC_RSFT, KC_RCTL, KC_RALT, KC_RGUI, XXXXXXX,
   // ├──────────────────────────────────────────────────────┤ ├──────────────────────────────────────────────────────┤
@@ -292,18 +296,31 @@ bool is_flow_tap_key(uint16_t keycode) {
 // To check if it is fixed:
 //   - In bk_pointing_modes.c, see if bkpd_mode_set_active(MODE_NORMAL) still
 //     sets sniping_modifier_active = true when the active mode is MODE_SNIPING.
-//   - Or remove process_record_user() and layer_state_set_user() below, flash,
-//     and press SNP_TOG twice. Then press it once and tap a layer key. The
-//     pointer should return to full speed the first time, and keep sniping the
-//     second time.
-// If both work, those two functions and sniping_toggle() can go. Keep
-// keyboard_post_init_user() if you still want the slower sniping speed.
+//   - Or remove the SNP_TOG part of process_record_user() and all of
+//     layer_state_set_user() below, flash, and press SNP_TOG twice. Then press
+//     it once and tap a layer key. The pointer should return to full speed the
+//     first time, and keep sniping the second time.
+// If both work, those two parts and sniping_toggle() can go. Keep
+// keyboard_post_init_user() if you still want the slower sniping speed, and
+// everything related to DPI_RST.
 #    include "bk_pointing_device.h"
 
 #    define MODULE_SNIPING_DPI 500 // the module's default, close to its normal 700
 #    define SNIPING_DPI 200        // what the older Charybdis firmware used
 
-extern bool sniping_modifier_active; // from bk_pointing_modes.c
+// Speeds that DPI_RST goes back to, along with SNIPING_DPI.
+#    define NORMAL_DPI 700
+#    define DRAGSCROLL_DPI 500
+
+extern bool   sniping_modifier_active;        // from bk_pointing_modes.c
+extern int8_t changing_dpi_settings_for_mode; // from bk_pointing_device.c
+
+static void dpi_reset(void) {
+    bkpd_mode_change_dpi(MODE_NORMAL, NORMAL_DPI);
+    bkpd_mode_change_dpi(MODE_SNIPING, SNIPING_DPI);
+    bkpd_mode_change_dpi(MODE_DRAGSCROLL, DRAGSCROLL_DPI);
+    changing_dpi_settings_for_mode = MODE_NORMAL; // show the DPI bar on the LEDs
+}
 
 static void sniping_toggle(void) {
     if (bkpd_mode_is_sniping()) {
@@ -319,6 +336,12 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             sniping_toggle();
         }
         return false; // skip the module's own toggle
+    }
+    if (keycode == DPI_RST) {
+        if (record->event.pressed) {
+            dpi_reset();
+        }
+        return false;
     }
     return true;
 }
