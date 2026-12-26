@@ -57,6 +57,7 @@ The keymap is in `keyboards/bastardkb/charybdis/4x6/keymaps/fleetscut`.
 - The tapping term is 150 ms, set in `config.h`.
 - Argos turns on Flow Tap, which makes home-row mods act as plain letters during fast typing. `is_flow_tap_key()` at the end of `keymap.c` turns it off.
 - `DPI_RST` (`F` or `U` on the `MOUSE` layer) resets the speeds to 700 normal, 200 sniping and 500 drag-scroll.
+- `MS_BOTH` (`W` on the `MOUSE` layer) holds the left and right mouse buttons together, for CAD.
 - `AUTO_MOUSE_DEFAULT_LAYER` in `config.h` must match the number of the `MOUSE` layer (5).
 
 ## Update

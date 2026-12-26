@@ -38,6 +38,7 @@ enum charybdis_keymap_layers {
 
 enum custom_keycodes {
     DPI_RST = SAFE_RANGE, // reset pointer, sniping and drag-scroll speeds
+    MS_BOTH,              // hold left and right mouse buttons together (for CAD)
 };
 
 /** \brief Automatically enable sniping-mode on the pointer layer. */
@@ -173,7 +174,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   // ├──────────────────────────────────────────────────────┤ ├──────────────────────────────────────────────────────┤
        XXXXXXX, _______, DRGSCRL, SNIPING, DRG_TOG, SNP_TOG,    SNP_TOG, DRG_TOG, SNIPING, DRGSCRL, _______, XXXXXXX,
   // ╰──────────────────────────────────────────────────────┤ ├──────────────────────────────────────────────────────╯
-                                  MS_BTN3, DRGSCRL, SNIPING,    MS_BTN3, MS_BTN1,
+                                  MS_BTN3, MS_BOTH, XXXXXXX,    MS_BTN3, MS_BTN1,
                                            MS_BTN1, MS_BTN2,    MS_BTN2
   //                            ╰───────────────────────────╯ ╰──────────────────╯
   ),
@@ -330,7 +331,28 @@ static void sniping_toggle(void) {
     }
 }
 
+// Send both buttons in one report, so they go down and up at the same moment.
+static void mouse_both_buttons(bool pressed) {
+    const uint8_t  both   = MOUSE_BTN1 | MOUSE_BTN2;
+    report_mouse_t report = pointing_device_get_report();
+    if (pressed) {
+        mousekey_on(MS_BTN1);
+        mousekey_on(MS_BTN2);
+        report.buttons |= both;
+    } else {
+        mousekey_off(MS_BTN1);
+        mousekey_off(MS_BTN2);
+        report.buttons &= ~both;
+    }
+    pointing_device_set_report(report);
+    pointing_device_send();
+}
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (keycode == MS_BOTH) {
+        mouse_both_buttons(record->event.pressed);
+        return false;
+    }
     if (keycode == SNP_TOG) {
         if (record->event.pressed) {
             sniping_toggle();
