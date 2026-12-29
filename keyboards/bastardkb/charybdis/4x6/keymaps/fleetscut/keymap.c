@@ -284,14 +284,15 @@ bool is_flow_tap_key(uint16_t keycode) {
 // TODO: WORKAROUND - check whether this block can go after updating
 // modules/bastardkb.
 //
-// Works around sniping bugs in the bk_pointing_device module, last seen in
-// Bastardkb/qmk_modules commit 3092023 (checked 2026-12-26):
+// Works around sniping and drag-scroll bugs in the bk_pointing_device module,
+// last seen in Bastardkb/qmk_modules commit 3092023 (checked 2026-12-28):
 //   1. Toggling sniping off with SNP_TOG leaves the pointer at half speed.
 //      bkpd_mode_toggle_active() calls bkpd_mode_set_active(MODE_NORMAL), which
 //      treats normal mode as a mode combined with sniping and sets
 //      sniping_modifier_active.
-//   2. Changing layers while sniping does the same, because
-//      layer_state_set_bk_pointing_device() also sets MODE_NORMAL.
+//   2. Changing layers turns off drag-scroll, and leaves sniping at half speed
+//      as above, because layer_state_set_bk_pointing_device() also sets
+//      MODE_NORMAL. In the older firmware both stayed on across layers.
 //   3. Not a bug, but the default sniping speed (500) is close to normal (700).
 //
 // To check if it is fixed:
@@ -300,10 +301,11 @@ bool is_flow_tap_key(uint16_t keycode) {
 //   - Or remove the SNP_TOG part of process_record_user() and all of
 //     layer_state_set_user() below, flash, and press SNP_TOG twice. Then press
 //     it once and tap a layer key. The pointer should return to full speed the
-//     first time, and keep sniping the second time.
-// If both work, those two parts and sniping_toggle() can go. Keep
-// keyboard_post_init_user() if you still want the slower sniping speed, and
-// everything related to DPI_RST.
+//     first time, and keep sniping the second time. Then turn on DRG_TOG and
+//     change layers. It should keep scrolling.
+// If all of that works, those two parts, mode_before_key, sniping_before_key
+// and sniping_toggle() can go. Keep keyboard_post_init_user() if you still want
+// the slower sniping speed, and everything related to DPI_RST and MS_BOTH.
 #    include "bk_pointing_device.h"
 
 #    define MODULE_SNIPING_DPI 500 // the module's default, close to its normal 700
@@ -348,7 +350,15 @@ static void mouse_both_buttons(bool pressed) {
     pointing_device_send();
 }
 
+// The mode in use when the latest key event started, for layer_state_set_user().
+static uint8_t mode_before_key    = MODE_NORMAL;
+static bool    sniping_before_key = false;
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    // This runs before the key can change the layer.
+    mode_before_key    = bkpd_mode_get_active_id();
+    sniping_before_key = sniping_modifier_active;
+
     if (keycode == MS_BOTH) {
         mouse_both_buttons(record->event.pressed);
         return false;
@@ -368,11 +378,14 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     return true;
 }
 
-// The module drops to normal mode on every layer change. Keep sniping on.
+// The module drops to normal mode on every layer change. Go back to the mode
+// that was on, such as drag-scroll or sniping, whether held or toggled.
 layer_state_t layer_state_set_user(layer_state_t state) {
-    if (bkpd_mode_get_active_id() == MODE_NORMAL && sniping_modifier_active) {
+    if (bkpd_mode_get_active_id() == MODE_NORMAL) {
         sniping_modifier_active = false;
-        bkpd_mode_set_active(MODE_SNIPING);
+        bkpd_mode_set_active(mode_before_key);
+        sniping_modifier_active = sniping_before_key;
+        bkpd_mode_apply_dpi(mode_before_key);
     }
     return state;
 }
